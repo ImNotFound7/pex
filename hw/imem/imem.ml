@@ -16,23 +16,28 @@ let address_bits kind = Int.ceil_log2 (words kind)
 let data_bits = 16
 let sram_instance = "sram"
 
-(* Registered read address, asynchronous array read: the next-cycle output is
-   the written word on a write (write-through), else the stored word. *)
+(* Asynchronous array read at the current address, registered on the data
+   side. A write forwards its data (write-through), so the next-cycle output
+   matches the previous registered-address form exactly, but the 128:1 read
+   mux now ends at a flip-flop instead of feeding decode and execute in the
+   same cycle. This splits the post-PnR critical path (slow corner, 26.6 ns
+   at a 20 ns clock) into two halves. *)
 let behavioural ~kind scope ~clock ~addr ~wdata ~we =
   let ( -- ) = Scope.naming scope in
-  let raddr = reg (Reg_spec.create ~clock ()) addr -- "imem_raddr" in
-  (multiport_memory
-     (words kind)
-     ~name:"imem_array"
-     ~write_ports:
-       [| { write_clock = clock
-          ; write_address = addr
-          ; write_enable = we
-          ; write_data = wdata
-          }
-       |]
-     ~read_addresses:[| raddr |]).(0)
-  -- "imem_rdata"
+  let array_word =
+    (multiport_memory
+       (words kind)
+       ~name:"imem_array"
+       ~write_ports:
+         [| { write_clock = clock
+            ; write_address = addr
+            ; write_enable = we
+            ; write_data = wdata
+            }
+         |]
+       ~read_addresses:[| addr |]).(0)
+  in
+  reg (Reg_spec.create ~clock ()) (mux2 we wdata array_word) -- "imem_rdata"
 ;;
 
 (* Pin ties per the macro datasheet (doc/RM_IHPSG13_1P_256x16_c2_bm_bist.txt):
