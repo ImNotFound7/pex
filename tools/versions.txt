@@ -14,18 +14,18 @@ iverilog: Icarus Verilog 14.0 (devel) s20260301-670-g2b8d42dc0-dirty
 verilator: 5.053 devel rev v5.052-586-g1838b6ed0 (mod)
 yosys: 0.70+219 (git sha1 5053d0e26)
 sby: bundled in oss-cad-suite 2026-10-25 (no --version flag; `sby --help` works)
-python: 3.14.7 (.venv)
-cocotb: CI 2.0.1 (test/requirements.txt, upstream template pin; needed because tt-gds-action gl_test runs `! grep failure results.xml` and 2.1.0 writes failures="0") / local 2.1.0 (2.0.1 does not build on Python 3.14). Revisit if upstream changes the gl_test check.
-pytest: 9.1.1
+python: 3.11 (CI), 3.11.14 (flow validation), 3.14.7 (original local .venv)
+cocotb: 2.1.0
+pytest: 8.4.2 (template and flow validation), 9.1.1 (original local .venv)
 
-# Flow pins (plan Global Constraints)
-template: TinyTapeout/ttihp-verilog-template commit 231f26a58b8d2efbab25bef24b29c94362a431a3 (branch cmos5l, 2026-10-19)
-gds action: TinyTapeout/tt-gds-action@ihp-cmos5l
-pdk: ihp-sg13cmos5l
-tt-support-tools: d66cf179e7bc4d296362ab7e2e3b344dc3c4f665
-LibreLane: 3.1.0.dev3
+# IHP 8x4 reference revisions resolved 2026-12-18. Workflow refs can move.
+template: TinyTapeout/ttihp-verilog-template@main 3b87b05b738e62103995470f655c4d218d6407fb
+gds action: TinyTapeout/tt-gds-action@ttihp27a 715292c32fb10dbb8efe8e4378e66828e6977c05
+tt-support-tools: TinyTapeout/tt-support-tools@main a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+pdk: ihp-sg13cmos5l, IHP-GmbH/IHP-Open-PDK e73adb4045731ddec21634146d536380057f6a26 (precheck and local models)
+LibreLane: 3.1.0rc1 (action default for CMOS5L)
 
 # Project
 github username: ImNotFound7
 top_module: tt_um_imnotfound7_pex
-public repo: https://github.com/ImNotFound7/pex.git (remote not yet added; later task)
+public repo: https://github.com/ImNotFound7/pex.git

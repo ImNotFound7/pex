@@ -23,6 +23,6 @@ module O : sig
   [@@deriving hardcaml]
 end
 
-(** Stub: an 8-bit counter on [uo_out] that advances while [ena] is high and
-    clears synchronously while [rst_n] is low. All [uio] pins are inputs. *)
+(** Two alternating contexts with SPI loading, scheduled I/O and event capture.
+    Low [ena] or [rst_n] releases bidirectional pins and clears state on the clock. *)
 val create : Scope.t -> Signal.t I.t -> Signal.t O.t

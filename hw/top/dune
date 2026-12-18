@@ -1,5 +1,6 @@
 (library
  (name pex_top)
- (libraries base hardcaml)
+ (libraries base hardcaml imem pex_host_proto pex_isa)
+ (inline_tests)
  (preprocess
   (pps ppx_jane ppx_hardcaml)))

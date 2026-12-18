@@ -69,7 +69,7 @@ specifies its JSON form (the `config` file read by other implementations).
 ## `image`
 
 The JSON written by `pexasm`: an object with `format` = `"pex-image-v0"`,
-`words` (list of at most 256 ints, each 0..65535, the instruction words loaded
+`words` (list of at most 128 ints, each 0..65535, the instruction words loaded
 at address 0), `entry` (object `{"ctx0": int, "ctx1": int}`, the addresses the
 assembler recorded), and optionally other fields (such as `labels`), which are
 carried along and not interpreted. The `image` object is the only open object.
@@ -101,8 +101,8 @@ Output pin index (the position in `outputs`): 0-7 = `uio[0..7]`, 8-14 = `uo_out[
 
 | encoding | meaning |
 |---|---|
-| `["Push", ctx, byte]` | push `byte` (0..255) into the host-to-chip (TX) FIFO of context ctx |
-| `["Expect_pop", ctx, byte]` | pop the chip-to-host (RX) FIFO of ctx (FIFOs are 8 bits wide) and expect `byte` (0..255) |
+| `["Push", ctx, byte]` | push `byte` (0..255) into the host-to-chip (RX) FIFO of context ctx |
+| `["Expect_pop", ctx, byte]` | pop the chip-to-host (TX) FIFO of ctx (FIFOs are 8 bits wide) and expect `byte` (0..255) |
 | `["Run_cycles", n]` | run n core cycles, n >= 0 |
 | `["Expect_no_fault"]` | expect that no fault is set |
 

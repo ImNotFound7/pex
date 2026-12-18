@@ -14,7 +14,7 @@ Reserved bits (bits of a mapped byte not in any field, and unmapped bytes inside
 
 ## Commands
 
-Instruction memory depth is `IMEM_DEPTH` words, where IMEM_DEPTH = 256 (fixed at G1: 256, or 128 if G1 picks the flip-flop fallback). It bounds the Write_mem/Read_mem word address.
+Instruction memory depth is `IMEM_DEPTH` words, where IMEM_DEPTH = 128 (flip-flop implementation). It bounds the Write_mem/Read_mem word address.
 
 | Byte | Command | Address | Data |
 |---|---|---|---|
@@ -155,6 +155,8 @@ Status registers have no write path, so sticky bits are cleared by Clear_faults 
 | 0x01 | `host_error` | [0] | 1 | RO-sticky | 0x0 | Set by an invalid command byte, a rejected or malformed access, or an invalid Ctrl byte. |
 | 0x08 | `fault.ctx0` | [1:0] | 2 | RO-sticky | 0x0 | ctx0 sticky fault: 0 none, 1 LATE, 2 ILLEGAL, 3 HOST_CFG. |
 | 0x09 | `fault.ctx1` | [1:0] | 2 | RO-sticky | 0x0 | ctx1 sticky fault: 0 none, 1 LATE, 2 ILLEGAL, 3 HOST_CFG. |
+| 0x0A | `fw_fault.ctx0` | [4:0] | 5 | RO-sticky | 0x0 | Bit 4 valid, low nibble firmware FAULT code. |
+| 0x0B | `fw_fault.ctx1` | [4:0] | 5 | RO-sticky | 0x0 | Bit 4 valid, low nibble firmware FAULT code. |
 | 0x10 | `flag.ctx0.event_overrun` | [0] | 1 | RO-sticky | 0x0 | ctx0: event captured while the previous capture was unread. |
 | 0x10 | `flag.ctx0.trace_lost` | [1] | 1 | RO-sticky | 0x0 | ctx0: trace entry dropped, trace FIFO full. |
 | 0x10 | `flag.ctx0.host_push_overflow` | [2] | 1 | RO-sticky | 0x0 | ctx0: host Fifo_push to a full RX FIFO (firmware-PULL side); byte dropped. |

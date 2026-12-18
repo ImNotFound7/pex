@@ -144,7 +144,7 @@ let%test "validate: image" =
   && has (img (replace_field (`Assoc ok) "format" (`String "x") |> function `Assoc l -> l | _ -> [])) "image.format"
   && has (img (replace_field (`Assoc ok) "words" (`List [ `Int 0x10000; `String "a" ]) |> function `Assoc l -> l | _ -> [])) "image.words[0] = 65536"
   && has (img (replace_field (`Assoc ok) "words" (`List [ `Int 0; `String "a" ]) |> function `Assoc l -> l | _ -> [])) "image.words[1]: expected an int"
-  && has (img (replace_field (`Assoc ok) "words" (`List (List.init 257 ~f:(fun _ -> `Int 0))) |> function `Assoc l -> l | _ -> [])) "257 words"
+  && has (img (replace_field (`Assoc ok) "words" (`List (List.init 129 ~f:(fun _ -> `Int 0))) |> function `Assoc l -> l | _ -> [])) "129 words"
 ;;
 
 let%test "validate: script" =

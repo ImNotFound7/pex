@@ -1,11 +1,10 @@
 # Toolchain setup (macOS arm64)
 
-Requires Python 3.14.x (tested 3.14.7; `brew install python@3.14` if absent; 3.12 also expected to work). Versions: see `versions.txt`. OCaml 5.2.1 worked with hardcaml v0.17.0; no fallback needed.
-cocotb 2.1.0 installs and imports under system Python 3.14.7; no Homebrew python needed.
+Use Python 3.11 to match Tiny Tapeout CI. Python 3.14.7 also works for local cocotb simulation. See [versions.txt](versions.txt) for the tool and flow revisions.
 
 ```bash
 REPO=$PWD   # run this whole block from the repo root
-brew install opam
+brew install opam python@3.11
 opam init -y --bare --disable-sandboxing
 opam switch create pex 5.2.1   # on a fresh machine, skip this and use the import below
 eval $(opam env --switch=pex)
@@ -13,15 +12,14 @@ eval $(opam env --switch=pex)
 #   opam install -y dune hardcaml hardcaml_waveterm ppx_hardcaml ppx_expect ppx_jane ppx_yojson_conv yojson
 opam switch import tools/opam-switch.export --switch pex -y
 
-# OSS CAD Suite 2026-10-25 -> ~/tools/oss-cad-suite (delete tarball after extracting)
-mkdir -p ~/tools/dl && cd ~/tools/dl
-curl -LO https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-10-25/oss-cad-suite-darwin-arm64-20261025.tgz
-tar xzf oss-cad-suite-darwin-arm64-20261025.tgz -C ~/tools && cd ~ && rm -rf ~/tools/dl
+# OSS CAD Suite 2026-10-25 -> ~/tools/oss-cad-suite
+mkdir -p ~/tools
+curl -fL https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-10-25/oss-cad-suite-darwin-arm64-20261025.tgz | tar xzf - -C ~/tools
 source ~/tools/oss-cad-suite/environment
 
 cd "$REPO"
-python3 -m venv .venv
-.venv/bin/pip install cocotb==2.1.0 pytest==9.1.1
+python3.11 -m venv .venv
+.venv/bin/pip install -r test/requirements.txt
 ```
 
 Every new shell: `eval $(opam env --switch=pex); source ~/tools/oss-cad-suite/environment`.
@@ -34,12 +32,12 @@ Notes: `iverilog -V` also prints "Unable to get version" lines to stderr; compil
 
 ## Running the cocotb tests locally
 
-OSS CAD Suite's `vvp` wrapper forces the suite's own Python, so a plain `make` silently uses its bundled cocotb 2.1.0.dev0 instead of the pinned 2.1.0. Working invocation (from the repo root):
+Use the unwrapped Icarus binaries to prevent the OSS CAD Suite's `vvp` wrapper from selecting its own Python. From the repo root run
 ```bash
 source ~/tools/oss-cad-suite/environment
-source .venv/bin/activate
-export PATH=$HOME/tools/oss-cad-suite/libexec:$PATH   # unwrapped iverilog/vvp first
-cd test && make        # not `make -C test`: it breaks the template Makefile
+export PATH="$PWD/.venv/bin:$HOME/tools/oss-cad-suite/libexec:$PATH"
+cd test  # the template resolves sources relative to PWD
+make
+python -m cocotb_tools.check_results results.xml
 ```
-CI pins cocotb 2.0.1 (`test/requirements.txt`, the upstream template pin; 2.1.0 breaks the gl_test `grep failure` check, see `docs/log/G0-flow.md`). Locally 2.1.0 is fine.
-Check the log line `Initialized cocotb v2.1.0 from .../.venv/lib/python3.14/site-packages/cocotb`.
+Check that the log reports cocotb 2.1.0 from `.venv`. For CMOS5L mapping and gate tests see the [flow migration log](../docs/log/flow-migration.md).

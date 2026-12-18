@@ -64,9 +64,18 @@ let%expect_test "duplicate_label" =
   [%expect {| 3: duplicate definition of "a" (first defined on line 1) |}]
 ;;
 
-let%expect_test "overflow_257_words" =
-  show_errors (String.concat (List.init 257 ~f:(fun _ -> "halt\n")));
-  [%expect {| 257: program exceeds 256 words |}]
+let%expect_test "overflow_129_words" =
+  show_errors (String.concat (List.init 129 ~f:(fun _ -> "halt\n")));
+  [%expect {| 129: program exceeds 128 words |}]
+;;
+
+let%expect_test "memory bounds" =
+  show_errors "jmp 127\njmp 128";
+  show_errors (String.concat (List.init 128 ~f:(fun _ -> "halt\n")) ^ "ctx1:");
+  [%expect {|
+    2: address 128 outside instruction memory
+    129: entry outside instruction memory
+    |}]
 ;;
 
 let%expect_test "tabs are whitespace" =

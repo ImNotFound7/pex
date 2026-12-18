@@ -2,7 +2,7 @@ open! Base
 open Hardcaml
 module Sim = Cyclesim.With_interface (Pex_top.I) (Pex_top.O)
 
-let%expect_test "stub counts on uo_out, uio released" =
+let%expect_test "idle until a program starts" =
   let sim = Sim.create (Pex_top.create (Scope.create ~flatten_design:true ())) in
   let inputs = Cyclesim.inputs sim in
   let outputs = Cyclesim.outputs sim in
@@ -26,8 +26,8 @@ let%expect_test "stub counts on uo_out, uio released" =
     {|
     rst uo_out=00 uio_oe=00
     rst uo_out=00 uio_oe=00
-    run uo_out=01 uio_oe=00
-    run uo_out=02 uio_oe=00
-    run uo_out=03 uio_oe=00
+    run uo_out=00 uio_oe=00
+    run uo_out=00 uio_oe=00
+    run uo_out=00 uio_oe=00
     |}]
 ;;

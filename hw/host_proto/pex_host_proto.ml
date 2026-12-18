@@ -164,6 +164,9 @@ let status_fields =
           ~width:2
           ~access:Ro_sticky
           (sprintf "ctx%d sticky fault: 0 none, 1 LATE, 2 ILLEGAL, 3 HOST_CFG." c))
+    ; List.map ctxs ~f:(fun c ->
+        status (sprintf "fw_fault.ctx%d" c) ~addr:(0x0a + c) ~width:5 ~access:Ro_sticky
+          "Bit 4 valid, low nibble firmware FAULT code.")
     ; List.concat_map ctxs ~f:(fun c ->
         List.mapi
           [ "event_overrun", "event captured while the previous capture was unread"
@@ -199,7 +202,7 @@ let space_name = function Cfg -> "cfg" | Status -> "status"
 let access_name = function Rw_halted -> "RW-halted" | Ro -> "RO" | Ro_sticky -> "RO-sticky"
 let bytes_of f = (f.lsb + f.width + 7) / 8
 
-let imem_depth = 256
+let imem_depth = 128
 
 let spec_json () =
   let field f =
@@ -255,7 +258,7 @@ Reserved bits (bits of a mapped byte not in any field, and unmapped bytes inside
 
 ## Commands
 
-Instruction memory depth is `IMEM_DEPTH` words, where IMEM_DEPTH = __DEPTH__ (fixed at G1: 256, or 128 if G1 picks the flip-flop fallback). It bounds the Write_mem/Read_mem word address.
+Instruction memory depth is `IMEM_DEPTH` words, where IMEM_DEPTH = __DEPTH__ (flip-flop implementation). It bounds the Write_mem/Read_mem word address.
 
 | Byte | Command | Address | Data |
 |---|---|---|---|

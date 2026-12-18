@@ -1,0 +1,23 @@
+(rule
+ (target uart.json.gen)
+ (action (run %{exe:../tools/asm/bin/pexasm.exe} %{dep:uart.s} -o %{target})))
+
+(rule
+ (alias gen)
+ (action (diff uart.json uart.json.gen)))
+
+(rule
+ (target spi.json.gen)
+ (action (run %{exe:../tools/asm/bin/pexasm.exe} %{dep:spi.s} -o %{target})))
+
+(rule
+ (alias gen)
+ (action (diff spi.json spi.json.gen)))
+
+(rule
+ (target i2c.json.gen)
+ (action (run %{exe:../tools/asm/bin/pexasm.exe} %{dep:i2c.s} -o %{target})))
+
+(rule
+ (alias gen)
+ (action (diff i2c.json i2c.json.gen)))

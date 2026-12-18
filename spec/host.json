@@ -22,7 +22,7 @@
     { "name": "(Step 0)", "byte": 128 },
     { "name": "(Step 127)", "byte": 255 }
   ],
-  "imem_depth": 256,
+  "imem_depth": 128,
   "fields": [
     {
       "name": "experiment_id",
@@ -953,6 +953,26 @@
       "access": "RO-sticky",
       "reset": 0,
       "doc": "ctx1 sticky fault: 0 none, 1 LATE, 2 ILLEGAL, 3 HOST_CFG."
+    },
+    {
+      "name": "fw_fault.ctx0",
+      "space": "status",
+      "addr": 10,
+      "lsb": 0,
+      "width": 5,
+      "access": "RO-sticky",
+      "reset": 0,
+      "doc": "Bit 4 valid, low nibble firmware FAULT code."
+    },
+    {
+      "name": "fw_fault.ctx1",
+      "space": "status",
+      "addr": 11,
+      "lsb": 0,
+      "width": 5,
+      "access": "RO-sticky",
+      "reset": 0,
+      "doc": "Bit 4 valid, low nibble firmware FAULT code."
     },
     {
       "name": "flag.ctx0.event_overrun",

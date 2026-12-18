@@ -1,5 +1,5 @@
 (library
  (name pex_asm)
- (libraries base pex_isa yojson)
+ (libraries base pex_isa pex_host_proto yojson)
  (preprocess
   (pps ppx_jane)))

@@ -1,47 +1,12 @@
-# Sample testbench for a Tiny Tapeout project
+# Pin-level checks
 
-This is a sample testbench for a Tiny Tapeout project. It uses [cocotb](https://docs.cocotb.org/en/stable/) to drive the DUT and check the outputs.
-See below to get started or for more information, check the [website](https://tinytapeout.com/hdl/testing/).
-
-## Setting up
-
-1. Edit [Makefile](Makefile) and modify `PROJECT_SOURCES` to point to your Verilog files.
-2. Edit [tb.v](tb.v) and replace `tt_um_example` with your module name.
-
-## How to run
-
-To run the RTL simulation:
+Install [the simulator tools](../tools/setup.md) and activate the Python environment. From this directory run
 
 ```sh
 make -B
+python -m cocotb_tools.check_results results.xml
 ```
 
-To run gatelevel simulation, first harden your project and copy `../runs/wokwi/results/final/verilog/gl/{your_module_name}.v` to `gate_level_netlist.v`.
+The tests drive the same SPI pins on RTL and mapped gates. The host helper writes and reads back all 128 words, filling unused addresses with illegal instructions. The suite checks malformed transfers, memory boundaries, trace consumption, step time, fault handling, independent contexts, SPI transfer timing, duplex UART and the 199/200/201-clock I²C boundary.
 
-Then run:
-
-```sh
-make -B GATES=yes
-```
-
-If you wish to save the waveform in VCD format instead of FST format, edit tb.v to use `$dumpfile("tb.vcd");` and then run:
-
-```sh
-make -B FST=
-```
-
-This will generate `tb.vcd` instead of `tb.fst`.
-
-## How to view the waveform file
-
-Using GTKWave
-
-```sh
-gtkwave tb.fst tb.gtkw
-```
-
-Using Surfer
-
-```sh
-surfer tb.fst
-```
+For a mapped netlist use the [flow instructions](../docs/log/flow-migration.md). For a controller connected to the bidirectional pins run the [OpenCores replay](../demo/i2c/README.md).

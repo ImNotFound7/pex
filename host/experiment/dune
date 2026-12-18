@@ -1,7 +1,7 @@
 (library
  (name pex_experiment)
  (modules pex_experiment)
- (libraries base yojson ppx_yojson_conv_lib)
+ (libraries base pex_host_proto yojson ppx_yojson_conv_lib)
  (preprocess
   (pps ppx_jane ppx_yojson_conv)))
 

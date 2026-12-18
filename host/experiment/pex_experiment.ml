@@ -105,7 +105,8 @@ let validate t =
     | Error e -> err "%s" e; None
     | Ok ws ->
       let n = List.length ws in
-      if n > 256 then err "image.words: %d words, at most 256" n;
+      if n > Pex_host_proto.imem_depth
+      then err "image.words: %d words, at most %d" n Pex_host_proto.imem_depth;
       List.iteri ws ~f:(fun i w ->
         match w with
         | `Int v -> range (Printf.sprintf "image.words[%d]" i) 0 0xFFFF v

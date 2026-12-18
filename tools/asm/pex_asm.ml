@@ -7,7 +7,7 @@ type image =
   ; labels : (string * int) list
   }
 
-let max_words = 256
+let max_words = Pex_host_proto.imem_depth
 
 type symbol =
   | Equ of int
@@ -127,7 +127,12 @@ let num symbols ~addr_ok s =
 
 let build symbols { mnemonic; args; _ } =
   let imm = num symbols ~addr_ok:false in
-  let addr = num symbols ~addr_ok:true in
+  let addr arg =
+    let* n = num symbols ~addr_ok:true arg in
+    if n < 0 || n >= max_words
+    then Error (Printf.sprintf "address %d outside instruction memory" n)
+    else Ok n
+  in
   let sample = function
     | [] -> Ok false
     | [ "sample" ] -> Ok true
@@ -266,6 +271,8 @@ let assemble src =
     let line = i + 1 in
     let label, rest = split_label (String.strip (strip_comment raw)) in
     Option.iter label ~f:(fun l ->
+      if !count >= max_words && (String.equal l "ctx0" || String.equal l "ctx1")
+      then err line "entry outside instruction memory";
       define ~line l (Label !count);
       labels := (l, !count) :: !labels);
     if not (String.is_empty rest)
