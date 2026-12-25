@@ -185,3 +185,27 @@ async def test_firmware_fault_zero(dut):
     assert await read(dut, 0x30, 1, 1) == bytes([1])
     await write(dut, 0x40, 1, [3])
     await clean(dut)
+
+
+@cocotb.test()
+async def test_step_count(dut):
+    await start(dut)
+    # 99 fillers, then marks. A step of n+1 slots must stop exactly after the hundredth instruction.
+    await program(dut, [0x0000] * 99 + [0xa001, 0xa002, 0xa003, 0xa004, 0x9600])
+    await write(dut, 0x40, 1, [0x80 + 99])
+    await clean(dut)
+    assert await read(dut, 0x30, 0x22, 1) == bytes([1])
+    await write(dut, 0x40, 1, [0x80 + 1])
+    await clean(dut)
+    assert await read(dut, 0x70, 0, 12) == bytes([1, 199, 0, 0, 2, 201, 0, 0, 3, 203, 0, 0])
+
+
+@cocotb.test()
+async def test_unmapped_config(dut):
+    await start(dut)
+    for addr in (0x02, 0x05, 0x0a, 0x1f, 0x2f, 0x50, 0x100):
+        await write(dut, 0x20, addr, [1])
+        assert await read(dut, 0x30, 1, 1) == bytes([1]), hex(addr)
+        await write(dut, 0x40, 1, [3])
+        assert await read(dut, 0x30, 1, 1) == bytes([0])
+        assert await read(dut, 0x21, addr, 1) == bytes([0])
