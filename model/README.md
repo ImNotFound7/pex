@@ -21,8 +21,8 @@ Standard library only (pytest for the tests). The decoder reads `<parent of mode
 ```python
 from pex_model import Pex                # with model/ on sys.path
 p = Pex(image, config, params=((0,)*4, (0,)*4), s=2)   # JSON forms of spec/experiment.md
-p.start(mask); p.clear_faults(mask)                    # complete before the next step
-p.halt(mask); p.push(c, byte)                          # act DURING the next step
+p.start(mask); p.halt(mask); p.push(c, byte)           # act DURING the next step
+p.clear_faults(mask)                                   # complete at once
 uio_out, uio_oe, uo_out = p.step(inputs)               # one cycle: pins DURING that cycle
 p.now; p.running(c); p.fault(c); p.fw_fault(c); p.flags(c)
 p.pop(c); p.trace_pop(c)                               # complete at once; trace: (tag, time24) or None
@@ -30,14 +30,17 @@ p.state(c); p.history                                  # debugging and coverage
 ```
 
 - `inputs`: bits 0-7 = `uio_in[0..7]`, bits 8-12 = `ui_in[3..7]`.
-- `halt` and `push` called before the step of cycle k are evaluated on the state at the start of
-  k and take effect at the edge that ends k, so that step still returns the running pins and
-  `running()`, `flags()` and `state()` change only after it. Several calls before one step add up.
+- `start`, `halt` and `push` called before the step of cycle k are evaluated on the state at the
+  start of k and take effect at the edge that ends k. So after `halt` that step still returns the
+  running pins, and after `start` it is the step after it that is the first cycle of the run (with
+  NOW = 0 if nothing was running). `running()`, `fault()`, `flags()` and `state()`
+  change only after the step. Several calls before one step add up; `start` and `halt` of one
+  context before the same step cannot happen over SPI and are not defined.
 - `history`: `(cycle, ctx, address, word, id, completed)` per execute slot. `id` is the
   `isa.json` id, or `"illegal"` (undefined word) or `"out_of_range"` (address >= 128, `word`
   reported as 0xFFFF). `completed` is False if the instruction blocked or faulted (`halt`
   and `fault` complete). A slot suppressed by a host halt has no entry.
-- Extra to the requested API: `p.host_error`, set by a rejected `start` or a bad mask.
+- Extra to the requested API: `p.host_error`, set by a rejected `start` (after its step) or a bad mask (at the call).
 - Malformed input raises `ValueError`. Values that fit their register but are illegal
   (open-drain on `uo_out`, input map 13..15, entry >= 128) give `HOST_CFG` at start.
 
@@ -51,21 +54,18 @@ Only what remains open is listed here; items marked `# SPEC?` in `core.py` unles
    raised with the owner. A level that stays true matches every cycle, so it overruns the cycle after
    its capture, and `high`/`low` set the flag in nearly every run. Alternatives: levels never
    overrun, or only when they become true again. *Chosen:* literal. Probably a spec defect.
-2. **Host pop, trace_pop and clear_faults against firmware in the same cycle** (C2.10 names only
-   halt and push). Example: host pop and firmware PUSH in one cycle with the TX FIFO full; by
+2. **Host pop, trace_pop and clear_faults against firmware in the same cycle** (C2.10 and C2.16
+   name only push, halt and start). Example: host pop and firmware PUSH in one cycle with the TX FIFO full; by
    analogy with C2.10 the PUSH should block. *Chosen:* these calls are complete before the next
    step, so that PUSH succeeds. To model an action at the edge ending cycle k, call it after step k.
-3. **START acting in the cycle in which the other context stops** (C2.11). *Chosen:* `start` looks at
-   the state after the last step, so nothing is running: NOW = 0, REF = 0. Judged on the state at the
-   start of that cycle k, as C2.10 does for halt, it would join: NOW = k+1, REF = k.
-4. **ARM** (4.3). *Chosen:* `arm none` clears `captured` like any ARM. A match of the old condition
+3. **ARM** (4.3). *Chosen:* `arm none` clears `captured` like any ARM. A match of the old condition
    in ARM's own cycle is still traced or counted as overrun before ARM clears `captured`
    (alternative: ARM suppresses it).
-5. **Running context before its first commit** (4.5). *Chosen:* pins stay in the halted state.
-6. **Open-drain on an unowned `uo_out` pin** (host.md). *Chosen:* HOST_CFG all the same.
-7. **Several pushes to one FIFO before one step** (C2.10; not marked). Not possible over SPI. *Chosen:*
+4. **Running context before its first commit** (4.5). *Chosen:* pins stay in the halted state.
+5. **Open-drain on an unowned `uo_out` pin** (host.md). *Chosen:* HOST_CFG all the same.
+6. **Several pushes to one FIFO before one step** (C2.10; not marked). Not possible over SPI. *Chosen:*
    accepted in order up to the room at the start of the cycle, the rest dropped with the flag.
-8. **State left by a faulting CALL or DJNZ** (C2.6; not marked). Only visible in `state()`: the link
+7. **State left by a faulting CALL or DJNZ** (C2.6; not marked). Only visible in `state()`: the link
    or the decremented register is written before the out-of-range target faults.
 
 Wording only: "S = clocks per context slot" (3.1) contradicts the listed cycles, where S is the period of

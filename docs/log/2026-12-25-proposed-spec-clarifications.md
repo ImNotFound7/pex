@@ -47,3 +47,8 @@ Added after the first review of the rules above:
 14. **Uncleared fault and illegal configuration together at START.** The fault check comes first: host error,
     no HOST_CFG.
 15. **Firmware HALT or a fault in cycle k** still lets an event be captured in k, like a host halt (rule 10).
+16. **Start follows rule 10 too.** A Start acts during one cycle k, on the state at the start of k, and takes
+    effect at the edge ending k. "Running", "uncleared fault" and "no context was running" in rules 9, 11 and 14
+    all refer to that state. So a Start on a context that halts or faults in k is still a no-op on a running
+    context, with no error, and that context ends up stopped. If the other context stops in k, the started one still joins the
+    run in progress: NOW = k+1 in its first cycle and REF = k.

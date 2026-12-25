@@ -194,6 +194,14 @@ def directed():
             w = drive + [at(7)] + flip + [enc("at_param", p=0, sample=1), enc("push", r=0)]
             case(f"halt {half} {d}", w + [here(w)], ops=[("start", 3), ("halt", 3)], trace="Commits",
                  params=((frame + d - 14, 0, 0, 0),) * 2)  # commit at frame + d and frame + d + 1
+    # A second Start swept across the cycle in which a context stops, by HALT or by a missed deadline.
+    for half in (4, 5, 6):
+        for d in range(-4, 5):
+            for stop in (enc("halt"), at(0)):
+                for mask in (1, 2, 3):
+                    w = drive + [enc("arm", j=7, edge=1), enc("wait_param", p=0), enc("mark", imm=1), stop]
+                    case(f"halt {half} restart {d} {mask} {stop:x}", w, ops=[("start", 3), ("start", mask)],
+                         params=((66 * half + d - 4, 0, 0, 0),) * 2)
     for f in ("halt", "fault"):  # the same with the firmware's own halt or fault
         for d in range(2, 14):
             w = drive + [at(9)] + flip + [enc("sync"), at(d)]
@@ -335,7 +343,7 @@ def plan(pads, seed, exp=None):
     """Append one experiment to the stimulus. Returns everything the comparison needs."""
     exp = exp or (experiment(seed) if isinstance(seed, int) else directed()[seed])
     r, image, config, params, ops, wide = exp
-    half = int(seed.split()[1]) if str(seed).startswith("halt ") and len(seed.split()) == 3 else r.choice([4, 5, 6])
+    half = int(seed.split()[1]) if str(seed).startswith("halt ") and len(seed.split()) > 2 else r.choice([4, 5, 6])
     pads.r, pads.left, pads.busy = r, 0, False
     pads.jitter = not str(seed).startswith("halt")  # those cases rely on an exact frame length
     fresh = str(seed).startswith("unloaded")
@@ -385,11 +393,8 @@ def plan(pads, seed, exp=None):
     for t in range(first, last):
         if t in calls:
             name, *args = calls[t]
-            if name != "start":  # halt and push act during this cycle
-                getattr(pex, name)(*args)
+            getattr(pex, name)(*args)  # acts during this cycle
         want.append(pex.step(pads.wide[t]))
-        if t in calls and calls[t][0] == "start":  # the next cycle is the first of the run
-            pex.start(calls[t][1])
     status = [pex.running(0) | pex.running(1) << 1, int(pex.host_error), pex.fault(0), pex.fault(1), pex.fw_fault(0),
               pex.fw_fault(1), pex.flags(0), pex.flags(1)]
     levels = [len(pex.state(c)[q]) if q else 0 for c in (0, 1) for q in ("rx", "tx", "trace", None)]

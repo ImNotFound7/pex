@@ -36,7 +36,7 @@ class Context:
         self.trace = []  # (tag, time24)
         self.reset_execution(0)
 
-    def reset_execution(self, entry):
+    def reset_execution(self, entry, ref=0):
         # START clears all execution state, but not FIFOs, trace or sticky flags (C2).
         self.pc = entry
         self.fetched = None  # address of the instruction in flight, if any
@@ -44,7 +44,7 @@ class Context:
         self.sr = 0          # SPEC? the "bit counter" of 3.2 has no reader; not modelled
         self.z = self.c = self.to = 0
         self.link = None     # return address, None while its valid bit is clear (C2.5)
-        self.ref = 0
+        self.ref = ref
         self.out = self.oe = self.mask = 0  # staging register
         self.record = None                  # {"d", "out", "oe", "mask", "sample"}
         self.sample = 0
@@ -87,37 +87,19 @@ class Pex:
         self.release_pins(None)      # unowned uo_out pins show their idle value (C2.8)
         self.release_pins(0)
         self.release_pins(1)
+        self.starting = 0            # contexts started by the host during the next cycle
         self.halting = 0             # contexts halted by the host during the next cycle
         self.pushing = [[], []]      # bytes pushed by the host during the next cycle
 
     # --- Host actions ------------------------------------------------------------------------
-    # halt and push act during the cycle of the next step() (C2.10); the others are
-    # complete before it.
-    # SPEC? C2.10 names only halt and push. The cycle in which pop, trace_pop and
+    # start, halt and push act during the cycle of the next step(): judged on the state at
+    # its start, effective at its end (C2.10, C2.16). The others are complete before it.
+    # SPEC? C2.10 and C2.16 do not name the others. The cycle in which pop, trace_pop and
     # clear_faults act, and who wins against a simultaneous firmware action, is open.
 
     def start(self, mask):
-        if not self.mask_ok(mask):
-            return
-        masked = [c for c in (0, 1) if mask >> c & 1]
-        if any(self.ctx[c].fault or self.ctx[c].fw_fault for c in masked):
-            self.host_error = True  # C2.9: the whole frame is rejected
-            return
-        stopped = [c for c in masked if not self.ctx[c].running]
-        if not self.config_legal(masked):
-            for c in stopped:
-                self.ctx[c].fault = HOST_CFG
-            return
-        # SPEC? "Already running" is judged after the last step(): if the other context
-        # stopped in that very cycle, this begins a new run.
-        joining = any(x.running for x in self.ctx)
-        if not joining:
-            self.now = 0
-        for c in stopped:
-            self.ctx[c].reset_execution(self.entry[c])
-            if joining:  # C2.11: the cycle before this context's first one
-                self.ctx[c].ref = (self.now - 1) & M32
-            self.ctx[c].running = True
+        if self.mask_ok(mask):
+            self.starting |= mask
 
     def halt(self, mask):
         if self.mask_ok(mask):
@@ -192,6 +174,7 @@ class Pex:
         # context the order matters: the instruction sees the state at the start of the
         # cycle, and HALT/fault clear the record before it can commit (clar).
         in_run = any(x.running for x in self.ctx)
+        starting = self.accept_start()
         for c, ctx in enumerate(self.ctx):
             # The host's pushes see the level at the start of the cycle (C2.10).
             room = FIFO_DEPTH - len(ctx.rx)
@@ -200,16 +183,36 @@ class Pex:
             ctx.rx += self.pushing[c][:room]
             if len(self.pushing[c]) > room:
                 ctx.flags |= HOST_PUSH_OVERFLOW
-        self.halting = 0
-        self.pushing = [[], []]
-
-        # NOW holds while nothing runs (C2).
+        # NOW holds while nothing runs (C2). A Start from there restarts it at 0; otherwise
+        # the started context joins the run, even if the other one stopped just now (C2.16).
         if in_run:
             self.now = (k + 1) & M32
+        elif starting:
+            self.now = 0
+        for c in starting:
+            self.ctx[c].reset_execution(self.entry[c], k if in_run else 0)  # REF: C2.11
+            self.ctx[c].running = True
+        self.starting = self.halting = 0
+        self.pushing = [[], []]
+
         self.sync2_prev = self.sync2
         self.sync2 = self.sync1
         self.sync1 = inputs & 0x1FFF
         return pins
+
+    def accept_start(self):
+        """Judge the host's Start on the state at the start of the cycle (C2.9, C2.14,
+        C2.16). Returns the contexts that run from the next cycle."""
+        masked = [c for c in (0, 1) if self.starting >> c & 1]
+        if any(self.ctx[c].fault or self.ctx[c].fw_fault for c in masked):
+            self.host_error = True  # the whole frame is rejected
+            return []
+        stopped = [c for c in masked if not self.ctx[c].running]
+        if not self.config_legal(masked):
+            for c in stopped:
+                self.ctx[c].fault = HOST_CFG
+            return []
+        return stopped
 
     def run_cycle(self, c, k):
         """Cycle k of a running context."""

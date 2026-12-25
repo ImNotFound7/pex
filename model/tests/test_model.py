@@ -76,11 +76,18 @@ def config(pins=None, trace="Mark", entry=(0, 64), input_map=None):
 
 
 def make(prog0, prog1=(HALT,), mask=1, params=((0,) * 4, (0,) * 4), s=2, **cfg):
-    """ctx0's program at address 0, ctx1's at 64; start(mask) already issued."""
+    """ctx0's program at address 0, ctx1's at 64; start(mask) has already acted, so the
+    next step is cycle 0 of the run."""
     words = list(prog0) + [0xFFFF] * (64 - len(prog0)) + list(prog1)
     p = Pex(image(words), config(**cfg), params, s)
-    p.start(mask)
+    start(p, mask)
     return p
+
+
+def start(p, mask, inputs=0):
+    """A Start acting in the cycle stepped here (C2.16); the run begins with the next step."""
+    p.start(mask)
+    return p.step(inputs)
 
 
 def run(p, n, inputs=lambda k: 0):
@@ -115,11 +122,11 @@ def test_slot_phases(s, ctx0, ctx1):
 
 @pytest.mark.parametrize("started_at, first", [(5, 6), (6, 8)])
 def test_second_context_joins_without_resetting_now(started_at, first):
-    # ctx1 fetches in odd cycles: a start before cycle 5 fetches at 5 and executes at 6;
-    # a start before cycle 6 has to wait for the fetch at 7.
+    # ctx1 fetches in odd cycles: if its first cycle is 5 it fetches at 5 and executes at
+    # 6; if it is 6 it has to wait for the fetch at 7. The Start acts one cycle earlier.
     p = make([SPIN0], [NOP] * 8, mask=1)
-    run(p, started_at)
-    p.start(2)
+    run(p, started_at - 1)
+    start(p, 2)
     assert p.now == started_at
     run(p, 6)
     assert slots(p, 1)[0][0] == first
@@ -130,19 +137,19 @@ def test_ref_of_a_joining_context_is_the_cycle_before_its_first(now, ref):
     # C2.11. The run is moved to `now` by hand to reach the wrap as well. start(3): ctx0 is
     # already running, so its REF must not move.
     p = make([SPIN0], [jump(JMP, 64)], mask=1)
-    run(p, 4 + now % 2)
-    p.now = now
-    p.start(3)
+    run(p, 5 + now % 2)
+    p.now = (now - 1) % M32  # the Start acts in this cycle; same phase as before
+    start(p, 3)
     assert p.now == now
     assert p.state(1)["ref"] == ref and p.state(0)["ref"] == 0
 
 
 @pytest.mark.parametrize("offset, code", [(4, 0), (3, 1)])
 def test_first_at_of_a_joining_context(offset, code):
-    # ctx1's first cycle is 5: REF = 4, AT executes in 6, D = 4+n, lead = n-2.
+    # Start acts in 4, ctx1's first cycle is 5: AT executes in 6, D = 4+n, lead = n-2.
     p = make([SPIN0], [at(offset), jump(JMP, 65)], mask=1)
-    run(p, 5)
-    p.start(2)
+    run(p, 4)
+    start(p, 2)
     run(p, 2)
     assert slots(p, 1) == [(6, 64, code == 0)] and p.fault(1) == code
 
@@ -150,7 +157,7 @@ def test_first_at_of_a_joining_context(offset, code):
 def test_ref_is_zero_when_a_run_restarts():
     p = make([SYNC, HALT], [SYNC, HALT], mask=3)
     run(p, 20)
-    p.start(3)
+    start(p, 3)
     assert p.now == 0 and p.state(0)["ref"] == p.state(1)["ref"] == 0
 
 
@@ -158,8 +165,79 @@ def test_start_resets_now_only_from_all_halted():
     p = make([HALT])
     run(p, 9)
     assert not p.running(0)
-    p.start(1)
+    start(p, 1)
     assert p.now == 0 and p.running(0)
+
+
+# --- C2.16: Start is judged on the state at the start of its cycle k ------------------------
+STOPS = [(HALT, 0, 0), (at(0), 1, 0), (0xFFFF, 2, 0), (fault(6), 0, 0x16)]  # word, fault, fw
+
+
+def test_start_acts_during_the_cycle():
+    p = make([jump(JMP, 0)], mask=0)
+    p.start(1)
+    assert not p.running(0)
+    p.step(0)  # not a cycle of the run yet
+    assert p.running(0) and p.now == 0 and p.history == []
+    run(p, 2)
+    assert slots(p) == [(1, 0, True)]
+
+
+@pytest.mark.parametrize("word, code, fw", STOPS)
+@pytest.mark.parametrize("other", [False, True])
+def test_start_of_a_context_that_stops_in_the_same_cycle(word, code, fw, other):
+    # It stops in 5 = k. It was running at the start of 5: no-op, no error, ends stopped.
+    p = make([NOP, NOP, word], [jump(JMP, 64)], mask=3 if other else 1)
+    run(p, 5)
+    start(p, 1)
+    assert not p.running(0) and not p.host_error and p.now == 6
+    assert (p.fault(0), p.fw_fault(0)) == (code, fw)
+    run(p, 6)
+    assert not p.running(0) and slots(p)[-1][0] == 5
+    assert p.now == (12 if other else 6)
+
+
+@pytest.mark.parametrize("word, code, fw", STOPS)
+@pytest.mark.parametrize("mask", [2, 3])
+def test_start_joins_a_run_whose_other_context_stops_in_the_same_cycle(word, code, fw, mask):
+    # ctx0 stops in 5 = k while ctx1 is started: ctx1 joins, first cycle 6, REF = 5. It
+    # fetches in odd cycles: 7, executes 8. With mask 3 ctx0 is a no-op and stays stopped.
+    p = make([NOP, NOP, word], [jump(JMP, 64)])
+    run(p, 5)
+    start(p, mask)
+    assert (p.running(0), p.running(1)) == (False, True) and not p.host_error
+    assert (p.fault(0), p.fw_fault(0)) == (code, fw)
+    assert p.now == 6 and p.state(1)["ref"] == 5
+    run(p, 4)
+    assert not p.running(0) and slots(p, 1) == [(8, 64, True)]
+
+
+@pytest.mark.parametrize("word, code, fw", STOPS)
+def test_start_of_both_while_both_run_and_one_stops(word, code, fw):
+    p = make([NOP, NOP, word], [jump(JMP, 64)], mask=3)
+    run(p, 5)
+    start(p, 3)
+    assert (p.running(0), p.running(1)) == (False, True) and not p.host_error
+    assert p.now == 6 and p.fault(0) == code and p.state(1)["ref"] == 0
+
+
+@pytest.mark.parametrize("word, code, fw", STOPS)
+def test_start_one_cycle_after_the_stop(word, code, fw):
+    # k = 6: nothing runs any more. A clean HALT gives a new run, a fault an error.
+    p = make([NOP, NOP, word])
+    run(p, 6)
+    start(p, 1)
+    clean = not (code or fw)
+    assert p.running(0) == clean and p.host_error == (not clean)
+    assert p.now == (0 if clean else 6)
+
+
+def test_host_cfg_while_the_other_context_stops_in_the_same_cycle():
+    p = make([NOP, NOP, HALT], [NOP], input_map=[[0] * 8, [15] * 8])
+    run(p, 5)
+    start(p, 3)
+    assert not p.running(0) and not p.running(1) and not p.host_error
+    assert (p.fault(0), p.fault(1)) == (0, 3)
 
 
 # --- 4.2 stage / accept / commit -------------------------------------------------
@@ -293,7 +371,7 @@ def test_arm_on_level_already_true_captures_next_cycle():
     # High since long before; ARM executes at 1, first evaluated cycle is 2.
     p = Pex(image([arm(0, HIGH), WAIT, SPIN0]), config(entry=(0, 0)))
     run(p, 5, lambda k: 1)
-    p.start(1)
+    start(p, 1, 1)
     run(p, 2, lambda k: 1)
     assert not p.state(0)["captured"]
     run(p, 1, lambda k: 1)
@@ -581,7 +659,7 @@ def test_unowned_uo_out_shows_its_idle_value():
 def test_idle_values_while_halted_and_until_first_commit():
     p = make([jump(JMP, 0)], mask=0, pins={8: pin("Ctx0", idle=True), 9: pin("Ctx1")})
     assert p.step(0) == (0, 0, 2)
-    p.start(1)
+    assert start(p, 1) == (0, 0, 2)
     assert set(run(p, 6)) == {(0, 0, 2)}
 
 
@@ -638,7 +716,7 @@ DEC_LOOP = djnz(0, 128)  # r0 = 0 wraps to 255: taken
 ])
 def test_out_of_range_address_is_not_aliased(words, faults_at):
     p = out_of_range_image(words)
-    p.start(1)
+    start(p, 1)
     run(p, faults_at)
     assert p.running(0) and p.fault(0) == 0
     run(p, 1)
@@ -687,24 +765,24 @@ def test_start_is_all_or_nothing(word, code):
     # C2.9: ctx0 has a fault (or firmware fault), so start(3) starts neither.
     p = make([word], [jump(JMP, 64)])
     run(p, 3)
-    p.start(3)
+    start(p, 3)
     assert p.host_error and not p.running(0) and not p.running(1)
     assert p.fault(0) == code and p.fault(1) == 0
-    p.start(2)  # a frame without ctx0 is fine
+    start(p, 2)  # a frame without ctx0 is fine
     assert p.running(1)
     p.clear_faults(1)
     assert not p.host_error
-    p.start(3)
+    start(p, 3)
     assert p.running(0) and p.running(1) and not p.host_error
 
 
 def test_host_cfg_spares_a_running_context_and_the_host_error_flag():
     p = make([SPIN0], [NOP], mask=1, input_map=[[0] * 8, [15] * 8])
     run(p, 5)
-    p.start(3)
+    start(p, 3)
     assert p.running(0) and p.fault(0) == 0
     assert not p.running(1) and p.fault(1) == 3 and not p.host_error
-    p.start(2)  # now HOST_CFG itself is an uncleared fault
+    start(p, 2)  # now HOST_CFG itself is an uncleared fault
     assert p.host_error and p.fault(1) == 3
 
 
@@ -712,14 +790,14 @@ def test_fault_check_comes_before_the_configuration_check():
     # C2.14: ctx0's fault rejects the frame, ctx1's illegal input map is not reported.
     p = make([0xFFFF], [NOP], input_map=[[0] * 8, [15] * 8])
     run(p, 3)
-    p.start(3)
+    start(p, 3)
     assert p.host_error and (p.fault(0), p.fault(1)) == (2, 0)
 
 
 def test_restart_gives_an_identical_run():
     p = make(STAGE1 + [arm(0, HIGH), wait_t(15), at(8), stg(OUT, 0), at(5), NOP, NOP, NOP, HALT])
     first = run(p, 60)
-    p.start(1)
+    start(p, 1)
     assert run(p, 60) == first and any(e for _, e, _ in first)
 
 
@@ -801,7 +879,7 @@ def test_push_to_full_fifo_is_dropped_even_if_firmware_pulls(push_in, rx, flags)
     for b in (1, 2, 3, 4):
         p.push(0, b)
         p.step(0)
-    p.start(1)
+    start(p, 1)
     run(p, push_in)
     p.push(0, 9)
     run(p, 3)
@@ -940,7 +1018,7 @@ def test_start_clears_the_link():
     for _ in range(2):  # a stale link would make the second CALL ILLEGAL
         run(p, 8)
         assert p.fault(0) == 0 and not p.running(0)
-        p.start(1)
+        start(p, 1)
 
 
 def test_ldp_halves():
