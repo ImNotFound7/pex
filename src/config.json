@@ -20,7 +20,11 @@
   "CLOCK_PERIOD": 20,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.2,
+
+  "//": "Post-CTS estimates miss about 5 ns of routed wire delay at the slow corner. Without this",
+  "//": "margin the resizer finds nothing to fix and sign-off setup then fails at 50 MHz.",
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 6,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",

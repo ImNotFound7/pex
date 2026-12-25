@@ -1,9 +1,9 @@
 (** PEX instruction memory: single-port, synchronous, 1-cycle read.
 
     Every cycle reads [addr]; the word appears on the result one cycle later.
-    A write ([we] high) stores [wdata] at [addr] and is also the word read back
-    the next cycle (write-through), matching the SRAM macro with [A_REN] tied
-    high. Only the low [address_bits kind] bits of [addr] are used. *)
+    A write ([we] high) stores [wdata] at [addr]. The word returned in the cycle
+    after a write must not be used: the flip-flop array returns the old word and
+    the SRAM macro returns [wdata]. Only the low [address_bits kind] bits of [addr] are used. *)
 
 open! Base
 open Hardcaml

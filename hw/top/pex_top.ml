@@ -59,11 +59,14 @@ let create scope (i : _ I.t) =
   let cfg = List.Assoc.find_exn config ~equal:Int.equal in
   let mapped = any (List.map config ~f:(fun (addr, _) -> at addr)) in
   let trace_mode = cfg 4 in
+  (* Configuration changes only while halted and at least a whole Ctrl frame
+     before a start, so validity is registered to keep it off the execute path. *)
   let invalid =
-    (trace_mode ==:. 3)
-    |: any (List.init 15 ~f:(fun p ->
-      let field = cfg (16 + p) in
-      (field.:[1, 0] ==:. 3) |: (if p >= 8 then field.:(5) else gnd)))
+    reg spec
+      ((trace_mode ==:. 3)
+       |: any (List.init 15 ~f:(fun p ->
+         let field = cfg (16 + p) in
+         (field.:[1, 0] ==:. 3) |: (if p >= 8 then field.:(5) else gnd))))
   in
   let ctrl = write Ctrl in
   let control c = bus.data ==:. Pex_host_proto.ctrl_byte c in
@@ -78,8 +81,9 @@ let create scope (i : _ I.t) =
       &: ((st.fault.value <>:. 0) |: msb st.fw_fault.value)))
   in
   let bad_cfg id =
-    msb (cfg (8 + id))
-    |: any (List.init 8 ~f:(fun j -> cfg (48 + (8 * id) + j) >:. 12))
+    reg spec
+      (msb (cfg (8 + id))
+       |: any (List.init 8 ~f:(fun j -> cfg (48 + (8 * id) + j) >:. 12)))
   in
   let bad_start =
     ctrl &: ~:bad_ctrl &: (control Start |: msb bus.data)

@@ -16,12 +16,10 @@ let address_bits kind = Int.ceil_log2 (words kind)
 let data_bits = 16
 let sram_instance = "sram"
 
-(* Asynchronous array read at the current address, registered on the data
-   side. A write forwards its data (write-through), so the next-cycle output
-   matches the previous registered-address form exactly, but the 128:1 read
-   mux now ends at a flip-flop instead of feeding decode and execute in the
-   same cycle. This splits the post-PnR critical path (slow corner, 26.6 ns
-   at a 20 ns clock) into two halves. *)
+(* Asynchronous array read, registered on the data side so the 128:1 read mux
+   ends at a flip-flop instead of feeding decode and execute in one cycle. The
+   cycle after a write returns the old word. Do not add write-through: Yosys then
+   treats the port as transparent and moves the register back to the address. *)
 let behavioural ~kind scope ~clock ~addr ~wdata ~we =
   let ( -- ) = Scope.naming scope in
   let array_word =
@@ -37,7 +35,7 @@ let behavioural ~kind scope ~clock ~addr ~wdata ~we =
          |]
        ~read_addresses:[| addr |]).(0)
   in
-  reg (Reg_spec.create ~clock ()) (mux2 we wdata array_word) -- "imem_rdata"
+  reg (Reg_spec.create ~clock ()) array_word -- "imem_rdata"
 ;;
 
 (* Pin ties per the macro datasheet (doc/RM_IHPSG13_1P_256x16_c2_bm_bist.txt):

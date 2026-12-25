@@ -51,8 +51,8 @@ let%expect_test "imem: writes_then_reads_4_addresses, 1-cycle read" =
     Stdio.printf "%s %s\n" label (String.concat ~sep:" " got));
   [%expect
     {|
-    ff 0:ffff->1234 1:1234->beef 127:beef->0001 64:0001->ffff
-    sram 0:ffff->1234 1:1234->beef 127:beef->0001 64:0001->ffff
+    ff 0:0000->1234 1:1234->beef 127:beef->0001 64:0001->ffff
+    sram 0:0000->1234 1:1234->beef 127:beef->0001 64:0001->ffff
     |}]
 ;;
 
