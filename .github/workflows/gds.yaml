@@ -2,6 +2,12 @@ name: gds
 
 on:
   push:
+    # A chip build takes about two hours, so run it only when its inputs change.
+    # Hardcaml edits reach the chip through the generated src/project.v.
+    paths:
+      - 'src/**'
+      - 'info.yaml'
+      - '.github/workflows/gds.yaml'
   workflow_dispatch:
 
 jobs:
