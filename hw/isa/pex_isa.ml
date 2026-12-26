@@ -515,6 +515,9 @@ let spec_markdown () =
   line "";
   line "%s" decode_rule;
   line "";
+  line "Flags, blocking and out-of-range addresses are settled in section 4.7 of the \
+        [design](../docs/superpowers/specs/2026-10-21-pex-design.md#47-settled-edge-cases).";
+  line "";
   line "## Instructions";
   line "";
   line "| id | syntax | op | sub w[11:8] | fields | must-be-zero mask | semantics |";

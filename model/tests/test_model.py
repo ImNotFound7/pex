@@ -1,5 +1,5 @@
 """One test per timing rule; expected cycle numbers are derived by hand from the spec.
-"C2.n" is rule n of docs/log/2026-12-25-proposed-spec-clarifications.md, which overrides everything else.
+"C2.n" is rule n of section 4.7 of the October design, which overrides everything else.
 
 Facts used in every derivation (design 3.1, 4.1, 4.3), S=2 unless stated:
   * ctx0 fetches in even cycles and executes in odd ones, so without blocking its

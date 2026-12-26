@@ -4,6 +4,8 @@ Generated from `hw/isa/pex_isa.ml` by `gen_spec.exe`; do not edit. Machine-reada
 
 A 16-bit word is legal iff exactly one instruction entry matches: (w & match_mask) == match_value, (w & must_be_zero_mask) == 0, and every field value is within its min..max (enum fields: within `values`). Everything else, including op 0xB-0xF and every unassigned enum value, is ILLEGAL. Field value = (w >> lo) & ((1 << (hi-lo+1)) - 1). When mnemonic_from is set the mnemonic is that field's enum table name.
 
+Flags, blocking and out-of-range addresses are settled in section 4.7 of the [design](../docs/superpowers/specs/2026-10-21-pex-design.md#47-settled-edge-cases).
+
 ## Instructions
 
 | id | syntax | op | sub w[11:8] | fields | must-be-zero mask | semantics |

@@ -3,9 +3,9 @@
 A cycle-exact Python model of the PEX shared core (two contexts, timed actions, event
 units, pins, FIFOs, trace), written only from the [October design](../docs/superpowers/specs/2026-10-21-pex-design.md),
 the contract table in the [December plan](../docs/feasibility/2026-12-15-pex-competition-plan.md), the
-[proposed clarifications](../docs/log/2026-12-25-proposed-spec-clarifications.md) and `spec/`. Its author had no
+settled edge cases (its section 4.7, first written as a separate document) and `spec/`. Its author had no
 access to the hardware sources, so a disagreement between the two means a bug in one of them or a hole in the spec.
-The first comparison found such holes, and the clarifications (cited as C2.n) settle them. They were drafted by someone
+The first comparison found such holes, and the 16 rules in [design section 4.7](../docs/superpowers/specs/2026-10-21-pex-design.md#47-settled-edge-cases) (cited as C2.n) settle them. They were drafted by someone
 who had seen the RTL and mostly record its behaviour, so agreement on those points is by definition, not independent
 evidence. [How to compare it with the RTL](../test/README.md). Host actions are plain method calls: the SPI framing,
 register addresses and the `Step` control byte are not modelled.
@@ -46,8 +46,8 @@ p.state(c); p.history                                  # debugging and coverage
 
 ## Spec ambiguities and the reading chosen
 
-The clarifications document settles most of the original list and overrides the other documents.
-It is still marked PROPOSED: if the owner changes a rule, the tests that cite `C2.n` change too.
+Design section 4.7 settles most of the original list and overrides the other documents.
+If a rule there changes, the tests that cite `C2.n` change too.
 Only what remains open is listed here; items marked `# SPEC?` in `core.py` unless noted.
 
 1. **Levels and EVENT_OVERRUN** (design 4.3, "another match while captured = 1"). Open concern,
@@ -72,7 +72,7 @@ Wording only: "S = clocks per context slot" (3.1) contradicts the listed cycles,
 a two-context round (the cycles are used); the SR "bit counter" (3.2) has no reader and is not modelled;
 3.2 puts a `sample` bit in staging, isa.md in the AT word (isa.md is used).
 
-## Open concerns about clarifications-2
+## Open concerns about the settled rules
 
 The model follows the rules as written; the first two are with the owner.
 

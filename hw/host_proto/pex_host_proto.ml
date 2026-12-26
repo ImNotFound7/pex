@@ -170,7 +170,7 @@ let status_fields =
     ; List.concat_map ctxs ~f:(fun c ->
         List.mapi
           [ "event_overrun", "event captured while the previous capture was unread"
-          ; "trace_lost", "trace entry dropped, trace FIFO full"
+          ; "trace_lost", "trace entry dropped: trace FIFO full, or a MARK in the same cycle as a capture"
           ; "host_push_overflow", "host Fifo_push to a full RX FIFO (firmware-PULL side); byte dropped"
           ; "host_pop_underflow", "host Fifo_pop from an empty TX FIFO (firmware-PUSH side); 0x00 returned"
           ]
@@ -244,7 +244,7 @@ let spec_json () =
 let static_md =
   {|# PEX host SPI interface (candidate, freeze at G2)
 
-Generated from `hw/host_proto/pex_host_proto.ml`; do not edit. Spec sections 4.5, 4.6, 5, 6.
+Generated from `hw/host_proto/pex_host_proto.ml`; do not edit. Spec sections 4.5, 4.6, 4.7 (edge cases), 5, 6.
 
 ## Framing
 
@@ -286,7 +286,7 @@ The frame carries one data byte, applied to every context in the mask (addr lo).
 
 | Byte | Meaning |
 |---|---|
-| `0x01` | Start. Validates the shared pin configuration and the masked contexts' configuration; if invalid, no masked context starts and `HOST_CFG` is set on each masked context. Otherwise, if no context is running, NOW is reset to 0 at the first run cycle; if the other context is already running, starting this one does not reset NOW. Start on a running context is a no-op. Start on a context with an uncleared fault is rejected and sets host error. |
+| `0x01` | Start. Validates the shared pin configuration and the masked contexts' configuration; if invalid, no masked context starts and `HOST_CFG` is set on each masked context that is not running. Otherwise, if no context is running, NOW is reset to 0 at the first run cycle; if the other context is already running, starting this one does not reset NOW. Start on a running context is a no-op. If any masked context has an uncleared fault, the whole frame is rejected, nothing starts and host error is set; this check comes before validation. |
 | `0x02` | Halt the masked contexts. |
 | `0x03` | Clear_faults: clears faults and sticky flags of the masked contexts, and always clears the host error flag. |
 | `0x80`+n | Step: allowed only when both contexts are halted (otherwise ignored and host error set). Runs the masked contexts for n+1 of their own slots (n 0..127), then halts them; NOW advances with them; unmasked contexts stay halted. |

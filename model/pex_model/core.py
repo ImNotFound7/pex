@@ -1,7 +1,7 @@
 """Cycle-exact reference model of the PEX shared core, written from the spec only.
 
 Section numbers refer to the October design; "clar" is the contract table in the December plan and "C2.n" is
-rule n of docs/log/2026-12-25-proposed-spec-clarifications.md, which overrides everything else. Every place
+rule n of section 4.7 of that design, which overrides everything else. Every place
 where the spec did not settle the behaviour is marked `# SPEC?` and listed in README.md.
 """
 from .isa import Isa

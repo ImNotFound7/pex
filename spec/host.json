@@ -992,7 +992,7 @@
       "width": 1,
       "access": "RO-sticky",
       "reset": 0,
-      "doc": "ctx0: trace entry dropped, trace FIFO full."
+      "doc": "ctx0: trace entry dropped: trace FIFO full, or a MARK in the same cycle as a capture."
     },
     {
       "name": "flag.ctx0.host_push_overflow",
@@ -1032,7 +1032,7 @@
       "width": 1,
       "access": "RO-sticky",
       "reset": 0,
-      "doc": "ctx1: trace entry dropped, trace FIFO full."
+      "doc": "ctx1: trace entry dropped: trace FIFO full, or a MARK in the same cycle as a capture."
     },
     {
       "name": "flag.ctx1.host_push_overflow",

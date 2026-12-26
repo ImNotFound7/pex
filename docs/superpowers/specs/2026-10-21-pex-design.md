@@ -4,6 +4,8 @@ Date: 2026-10-21 · Status: **Approved by the user as the converged plan. Normat
 
 **Revision 2 (2026-10-21, user-approved):** the goal changed from "win the tapeout slot" to "build something Jane Street's hardware engineers would actually use, and get noticed for it." Added: sim+bench as the core value (§1, §10a), the OCaml host library and experiment format with expect-test output (§10a, §12), the reusable Hardcaml testbench component (§10a), the simulation-replay second act (§10), code quality and docs as first-class (§14), and building in public (§13a). Breadth stays in scope. Cuts happen later at the gates, only if time runs out (§13). Pending Codex review.
 
+**Revision 3 (2026-12-26, user-approved):** added §4.7, 16 rules for edge cases found by comparing the reference model with the RTL. No change to the RTL.
+
 **Supersedes (kept as historical inputs, not edited):**
 
 - [`plans.md`](../../../plans.md): Codex proposal
@@ -152,6 +154,57 @@ PC (8) · r0–r3 (4×8) · SR shift register (8) + bit counter · flags Z, C ·
 - On a fault the context halts, its record is cleared, and its pins go to the halted state. **The other context continues.**
 - Per-context sticky flags (not faults): `EVENT_OVERRUN`, `TRACE_LOST`, FIFO under/overflow from the host side.
 - A run is **emulator-invalid** if any fault or `TRACE_LOST`/`EVENT_OVERRUN` flag that the experiment depends on is set.
+
+### 4.7 Settled edge cases
+
+Approved by the user on 2026-12-26. These rules settle points that the rest of this document and `spec/` leave open or state loosely, and win where they conflict. The [reference model](../../../model/README.md) cites rule *n* as `C2.n`.
+
+1. **WAIT and a match in its own slot.** A condition match in cycle k counts as captured for a WAIT
+   executing in cycle k, with CAPT = k. This holds for every WAIT form, not only at the timeout tie.
+   The usual comparison with T still applies.
+2. **Carry.** After sub, cmp and cmpi, C = 1 when no borrow occurred (a >= b, unsigned). After add, C is
+   the carry out. shl/shr put the shifted-out bit in C. Other ALU operations leave C unchanged.
+3. **Zero.** Every ALU operation except mov sets Z from its result (cmp/cmpi from the difference).
+   mov, ldi, ldp, pull, stsr and djnz change no flag.
+4. **INB and INR wait for a pending sample.** While the action record is valid and has its sample flag
+   set, INB and INR block, as AT does on a full record. So `at +n, sample` followed by `inb j` always
+   reads the new sample. They do not block on a pending action without the sample flag.
+5. **Call and return.** The link register is one deep and has a valid bit, clear at START. CALL sets it.
+   RET uses the link and clears it. CALL while it is set, and RET while it is clear, are ILLEGAL.
+6. **Addresses outside memory.** A taken jump, call or djnz to an address >= 128 raises ILLEGAL in the
+   branch's own slot. An untaken one has no such effect. Running past word 127 raises ILLEGAL in the next
+   slot. An entry address >= 128 gives HOST_CFG at START.
+7. **One trace entry per context per cycle.** In EVENTS mode, if a capture and a MARK fall in the same
+   cycle, the capture is recorded, the MARK is dropped and TRACE_LOST is set.
+8. **Unowned `uo_out` pins** show their configured idle value.
+9. **START is all or nothing.** If any masked context has an uncleared fault or firmware fault, the whole
+   frame is rejected with a host error and nothing starts. The same check applies even if the other masked
+   context could start. HOST_CFG is set only on masked contexts that are not running. HOST_CFG does not
+   set the host error flag.
+10. **Host actions take effect at a clock edge.** A host halt or FIFO push acts during one cycle k, on the
+    state at the start of k, and takes effect at the edge ending k. A halt in cycle k therefore suppresses
+    that context's instruction and commit in k, and the pins show the halted state from k+1. Event capture
+    in cycle k still happens. A push in cycle k to a FIFO that is full at the start of k is dropped even
+    if firmware pulls in k. A PULL in k does not see a byte pushed in k.
+11. **REF at START.** If no context was running, NOW restarts at 0 and REF is 0. If the other context was
+    already running, REF is the value of NOW in the cycle in which the Start acted, which is one less than
+    the first cycle of the joining context's run.
+12. **CALL in word 127** saves return address 128. The RET that uses it completes, and the next slot raises
+    ILLEGAL (rule 6, running past the end). It never aliases to word 0.
+13. **Flags, completed.** ldsr changes no flag. shl and shr set Z from their result.
+14. **Uncleared fault and illegal configuration together at START.** The fault check comes first: host error,
+    no HOST_CFG.
+15. **Firmware HALT or a fault in cycle k** still lets an event be captured in k, like a host halt (rule 10).
+16. **Start follows rule 10 too.** A Start acts during one cycle k, on the state at the start of k, and takes
+    effect at the edge ending k. "Running", "uncleared fault" and "no context was running" in rules 9, 11 and 14
+    all refer to that state. So a Start on a context that halts or faults in k is still a no-op on a running
+    context, with no error, and that context ends up stopped. If the other context stops in k, the started one still joins the
+    run in progress: NOW = k+1 in its first cycle and REF = k.
+
+Readings of the text above, confirmed with these rules: event unit inert while halted; a match while a WAIT consumes an
+earlier capture is an overrun; START clears all execution state but not FIFOs, trace or sticky flags;
+FAULT sets only the firmware fault field; staged oe is ignored on open-drain pins; the COMMITS tag is the
+unmasked staged out value; MARK records nothing in COMMITS mode; NOW holds while nothing runs.
 
 ---
 
